@@ -1,0 +1,10 @@
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
+      ansible_become: yes
+      ansible_become_password: "123456"
+  vars:
+    db_name: easyappointments
+    db_user: easy_user
+    db_password: "StrongPassword123!"

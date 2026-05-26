@@ -1,0 +1,21 @@
+---
+- name: Test playbook
+  hosts: localhost
+  become: yes
+  tasks:
+    - name: Check Apache
+      service:
+        name: apache2
+        state: started
+    - name: Check MariaDB
+      service:
+        name: mariadb
+        state: started
+    - name: Check easyappointments folder
+      stat:
+        path: /var/www/html/easyappointments
+      register: result
+    - name: Show result
+      debug:
+        msg: "Easy!Appointments is installed"
+      when: result.stat.exists

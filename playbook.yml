@@ -1,0 +1,108 @@
+---
+- name: Полная установка Easy!Appointments
+  hosts: localhost
+  become: yes
+  vars:
+    db_name: easyappointments
+    db_user: easy_user
+    db_password: "StrongPassword123!"
+
+  tasks:
+    - name: Обновление apt кэша
+      apt:
+        update_cache: yes
+
+    - name: Установка необходимых пакетов
+      apt:
+        name:
+          - apache2
+          - mariadb-server
+          - mariadb-client
+          - php8.1
+          - php8.1-mysql
+          - php8.1-curl
+          - php8.1-gd
+          - php8.1-mbstring
+          - php8.1-xml
+          - php8.1-zip
+          - libapache2-mod-php8.1
+          - git
+          - unzip
+          - curl
+        state: present
+
+    - name: Запуск и включение MariaDB
+      service:
+        name: mariadb
+        state: started
+        enabled: yes
+
+    - name: Создание базы данных
+      mysql_db:
+        name: "{{ db_name }}"
+        state: present
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_password }}"
+
+    - name: Создание пользователя БД
+      mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        priv: "{{ db_name }}.*:ALL"
+        host: localhost
+        state: present
+        login_user: "{{ db_user }}"
+        login_password: "{{ db_password }}"
+
+    - name: Запуск Apache
+      service:
+        name: apache2
+        state: started
+        enabled: yes
+
+    - name: Скачивание Easy!Appointments
+      get_url:
+        url: https://github.com/alextselegidis/easyappointments/archive/refs/tags/1.5.1.tar.gz
+        dest: /tmp/easyappointments.tar.gz
+
+    - name: Распаковка в веб-директорию
+      unarchive:
+        src: /tmp/easyappointments.tar.gz
+        dest: /var/www/html/
+        remote_src: yes
+        owner: www-data
+        group: www-data
+
+    - name: Переименование директории
+      command: mv /var/www/html/easyappointments-1.5.1 /var/www/html/easyappointments
+      args:
+        creates: /var/www/html/easyappointments
+
+    - name: Копирование конфигурационного файла
+      copy:
+        src: /var/www/html/easyappointments/config-sample.php
+        dest: /var/www/html/easyappointments/config.php
+        remote_src: yes
+        owner: www-data
+        group: www-data
+        mode: '0640'
+
+    - name: Настройка подключения к БД
+      replace:
+        path: /var/www/html/easyappointments/config.php
+        regexp: "{{ item.regexp }}"
+        replace: "{{ item.replace }}"
+      loop:
+        - { regexp: "'hostname' => '127.0.0.1'", replace: "'hostname' => 'localhost'" }
+        - { regexp: "'database' => 'easyappointments'", replace: "'database' => '{{ db_name }}'" }
+        - { regexp: "'username' => 'root'", replace: "'username' => '{{ db_user }}'" }
+        - { regexp: "'password' => 'password'", replace: "'password' => '{{ db_password }}'" }
+
+    - name: Установка прав на storage
+      file:
+        path: /var/www/html/easyappointments/storage
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+        recurse: yes
